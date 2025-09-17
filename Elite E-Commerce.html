@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Elite Shopping Store - SPA</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{
+      --bg:#f4f6f8; --card:#fff; --accent:#3b82f6; --muted:#6b7280;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,Arial;margin:0;background:var(--bg);color:#111;display:flex;min-height:100vh;flex-direction:column}
+    header{background:var(--card);padding:12px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 6px rgba(0,0,0,0.06)}
+    .brand{font-weight:700;font-size:20px;color:#111;text-decoration:none}
+    nav a{margin-right:10px;color:var(--muted);text-decoration:none;padding:6px 10px;border-radius:6px}
+    nav a.active{background:#eef2ff;color:var(--accent)}
+    .container{max-width:1100px;margin:22px auto;padding:0 16px;flex:1;width:100%}
+    .grid{display:grid;gap:16px}
+    .grid.cols-3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+    .card{background:var(--card);padding:12px;border-radius:10px;box-shadow:0 6px 18px rgba(15,23,42,0.04)}
+    img.prod{width:100%;height:160px;object-fit:cover;border-radius:8px}
+    .btn{background:var(--accent);color:#fff;padding:8px 10px;border:none;border-radius:8px;cursor:pointer}
+    .btn.ghost{background:transparent;color:var(--accent);border:1px solid #e6eefc}
+    .footer{background:#111;color:#fff;padding:18px;text-align:center}
+    .right{display:flex;gap:8px;align-items:center}
+    .search{padding:8px;border-radius:8px;border:1px solid #e6eefc}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}
+    .small{font-size:13px;color:var(--muted)}
+    .center{display:flex;align-items:center;gap:10px}
+    @media (max-width:640px){img.prod{height:140px}}
+  </style>
+</head>
+<body>
+  <header>
+    <a href="#/" class="brand">Elite Shopping</a>
+    <div style="display:flex;align-items:center;gap:12px">
+      <nav id="nav">
+        <a href="#/" data-link>Home</a>
+        <a href="#/products" data-link>Products</a>
+        <a href="#/cart" data-link id="cartLink">Cart (0)</a>
+      </nav>
+      <div class="right">
+        <input id="search" class="search" placeholder="Search products..." />
+        <div id="authArea"></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="app">
+    <!-- views will be injected here -->
+  </main>
+
+  <footer class="footer">
+    © <span id="year"></span> Elite Shopping Store — SPA. <span class="small">Built with React + HTML + JS</span>
+</footer>
+
+
+<script>
+/* ---------- Mock product data ---------- */
+const PRODUCTS = [
+  { id: "p1", title: "Noise-Cancelling Headphones", price: 7999, category: "Electronics", image: "https://i.pinimg.com/736x/a8/33/7f/a8337f50ffaf22a9f4c350ed63362ec8.jpg", description: "Comfortable ANC headphones with long battery life." },
+  { id: "p2", title: "Smartphone Pro Max", price: 49999, category: "Mobiles", image: "https://i.pinimg.com/1200x/c3/e5/ae/c3e5ae6f203c0bdcade033905f64a276.jpg", description: "Top-tier performance and camera system." },
+  { id: "p3", title: "Classic Leather Wallet", price: 1299, category: "Accessories", image: "https://i.pinimg.com/736x/a0/8c/da/a08cda13db5b8bed80da8d287c261c91.jpg", description: "Hand-stitched genuine leather wallet." },
+  { id: "p4", title: "4K Ultra HD TV 55\"", price: 38999, category: "Electronics", image: "https://i.pinimg.com/736x/9d/c6/4b/9dc64bfa46966a0685f95945fe619196.jpg", description: "Immersive display and smart features." },
+  { id: "p5", title: "Running Shoes", price: 3499, category: "Footwear", image: "https://i.pinimg.com/736x/10/dd/36/10dd36be09e1d390452da98fb7fe0212.jpg", description: "Lightweight shoes for daily runs." },
+  { id: "p6", title: "Portable Bluetooth Speaker", price: 1999, category: "Electronics", image: "https://i.pinimg.com/736x/88/72/b3/8872b3125cc1aa76136347cdc97eb4b5.jpg", description: "Crisp sound & long battery." }
+];
+
+/* ---------- Utilities: storage + auth ---------- */
+const storage = {
+  getCart(){ return JSON.parse(localStorage.getItem('elite_cart')||'[]') },
+  setCart(c){ localStorage.setItem('elite_cart', JSON.stringify(c)); updateCartUI() },
+  getAuth(){ return JSON.parse(localStorage.getItem('elite_auth')||'null') },
+  setAuth(a){ localStorage.setItem('elite_auth', JSON.stringify(a)); renderAuthArea(); }
+};
+
+/* ---------- UI helpers ---------- */
+function $(sel){ return document.querySelector(sel) }
+function updateCartUI(){
+  const cart = storage.getCart();
+  $('#cartLink').textContent = `Cart (${cart.length})`;
+  // also update any cart counts elsewhere if needed
+}
+function renderAuthArea(){
+  const auth = storage.getAuth();
+  const area = $('#authArea'); area.innerHTML = '';
+  if(auth && auth.token){
+    const span = document.createElement('span'); span.textContent = `Hi, ${auth.user}`; span.className='small';
+    const btn = document.createElement('button'); btn.className='btn ghost'; btn.textContent='Logout'; btn.onclick = ()=>{ localStorage.removeItem('elite_auth'); renderAuthArea(); routeTo('#/login'); };
+    area.appendChild(span); area.appendChild(btn);
+  } else {
+    const btn = document.createElement('button'); btn.className='btn'; btn.textContent='Login'; btn.onclick = ()=> routeTo('#/login');
+    area.appendChild(btn);
+  }
+}
+
+/* ---------- Cart logic ---------- */
+function addToCart(product, qty=1){
+  let cart = storage.getCart();
+  const found = cart.find(i=>i.id===product.id);
+  if(found){ found.qty += qty; } else { cart.push({...product, qty}); }
+  storage.setCart(cart);
+  alert(`Added "${product.title}" to cart`);
+}
+function removeFromCart(id){
+  let cart = storage.getCart().filter(i=>i.id!==id);
+  storage.setCart(cart);
+}
+
+/* ---------- Simple hash router ---------- */
+const routes = [
+  { path: /^#\/?$/, view: HomeView },
+  { path: /^#\/products$/, view: ProductsView },
+  { path: /^#\/products\/([^\/?#]+)$/, view: ProductDetailView },
+  { path: /^#\/cart$/, view: CartView, protect:true },
+  { path: /^#\/login$/, view: LoginView }
+];
+
+function router(){
+  const hash = location.hash || '#/';
+  for(const r of routes){
+    const m = hash.match(r.path);
+    if(m){
+      if(r.protect && !isAuthenticated()){
+        routeTo('#/login');
+        return;
+      }
+      const params = m.slice(1);
+      r.view.apply(null, params);
+      setActiveNav(hash);
+      return;
+    }
+  }
+  // default fallback
+  routeTo('#/');
+}
+function routeTo(h){
+  location.hash = h;
+}
+
+/* ---------- Auth check ---------- */
+function isAuthenticated(){ const a = storage.getAuth(); return a && a.token; }
+
+/* ---------- Views ---------- */
+
+function HomeView(){
+  const el = document.getElementById('app');
+  el.innerHTML = `
+    <section class="card">
+      <h1>Welcome to Elite Shopping</h1>
+      <p class="small">A lightweight single-file store demo.</p>
+      <div style="margin-top:12px">
+        <button class="btn" onclick="routeTo('#/products')">Browse Products</button>
+      </div>
+    </section>
+    <section style="margin-top:18px">
+      <h2>Featured</h2>
+      <div class="grid cols-3" id="featured"></div>
+    </section>
+  `;
+  const f = $('#featured');
+  PRODUCTS.slice(0,3).forEach(p => {
+    const card = document.createElement('div'); card.className='card';
+    card.innerHTML = `
+      <img class="prod" src="${p.image}" alt="${escapeHtml(p.title)}" />
+      <h3 style="margin:10px 0 4px">${escapeHtml(p.title)}</h3>
+      <div class="small">${escapeHtml(p.category)} • ₹${p.price}</div>
+      <div style="margin-top:8px"><button class="btn" onclick='routeTo("#/products/${p.id}")'>View</button> <button class="btn ghost" onclick='addToCartById("${p.id}")'>Add</button></div>
+    `;
+    f.appendChild(card);
+  });
+}
+
+function ProductsView(){
+  const q = $('#search').value.toLowerCase();
+  const products = PRODUCTS.filter(p=>p.title.toLowerCase().includes(q) || p.category.toLowerCase().includes(q));
+  const el = $('#app');
+  el.innerHTML = `<h2>Products</h2><div class="grid cols-3" id="plist"></div>`;
+  const list = $('#plist');
+  products.forEach(p=>{
+    const d = document.createElement('div'); d.className='card';
+    d.innerHTML = `
+      <img class="prod" src="${p.image}" alt="${escapeHtml(p.title)}" />
+      <h3 style="margin:10px 0 4px">${escapeHtml(p.title)}</h3>
+      <div class="small">${escapeHtml(p.category)} • ₹${p.price}</div>
+      <div style="margin-top:8px"><button class="btn" onclick='routeTo("#/products/${p.id}")'>View</button> <button class="btn ghost" onclick='addToCartById("${p.id}")'>Add</button></div>
+    `;
+    list.appendChild(d);
+  });
+}
+
+function ProductDetailView(id){
+  const p = PRODUCTS.find(x=>x.id===id);
+  if(!p){ routeTo('#/products'); return; }
+  const el = $('#app');
+  el.innerHTML = `
+    <div class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div><img class="prod" src="${p.image}" alt="${escapeHtml(p.title)}" /></div>
+        <div>
+          <h2>${escapeHtml(p.title)}</h2>
+          <p class="small">${escapeHtml(p.category)}</p>
+          <p style="margin-top:10px">${escapeHtml(p.description)}</p>
+          <p style="margin-top:12px;font-weight:600">₹${p.price}</p>
+          <div style="margin-top:12px">
+            <button class="btn" onclick='addToCartById("${p.id}")'>Add to Cart</button>
+            <button class="btn ghost" onclick='routeTo("#/products")'>Back</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function CartView(){
+  const el = $('#app');
+  const cart = storage.getCart();
+  const total = cart.reduce((s,i)=>s + i.price * i.qty, 0);
+  el.innerHTML = `
+    <h2>Your Cart</h2>
+    <div class="card">
+      ${cart.length===0 ? '<p>Your cart is empty. <a href="#/products">Shop products</a></p>' : `
+        <table>
+          <thead><tr><th>Product</th><th>Price</th><th>Qty</th><th>Subtotal</th><th></th></tr></thead>
+          <tbody id="cartBody"></tbody>
+        </table>
+        <div style="text-align:right;margin-top:12px"><strong>Total: ₹${total}</strong> <button class="btn" style="margin-left:10px" onclick="checkout()">Checkout</button></div>
+      `}
+    </div>
+  `;
+  if(cart.length>0){
+    const tbody = $('#cartBody');
+    cart.forEach(item=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${escapeHtml(item.title)}</td>
+        <td>₹${item.price}</td>
+        <td><input type="number" min="1" value="${item.qty}" style="width:60px" onchange='updateQty("${item.id}", this.value)' /></td>
+        <td>₹${item.price * item.qty}</td>
+        <td><button class="btn ghost" onclick='removeFromCart("${item.id}")'>Remove</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+}
+
+function LoginView(){
+  const el = $('#app');
+  el.innerHTML = `
+    <div style="max-width:420px;margin:0 auto">
+      <div class="card">
+        <h2>Login (Demo)</h2>
+        <form id="loginForm">
+          <div style="margin-bottom:8px"><input id="userInput" placeholder="Username" required style="width:100%;padding:8px;border-radius:6px;border:1px solid #e6eefc" /></div>
+          <div style="margin-bottom:12px"><input id="passInput" type="password" placeholder="Password" required style="width:100%;padding:8px;border-radius:6px;border:1px solid #e6eefc" /></div>
+          <button type="submit" class="btn">Login</button>
+        </form>
+        <p class="small" style="margin-top:8px">Demo login — any credentials work.</p>
+      </div>
+    </div>
+  `;
+  $('#loginForm').onsubmit = (e)=>{
+    e.preventDefault();
+    const user = $('#userInput').value.trim() || 'User';
+    // create a fake token (demo only)
+    storage.setAuth({ user, token: 'demo-token-' + Math.random().toString(36).slice(2) });
+    routeTo('#/');
+  };
+}
+
+/* ---------- Helpers for actions used in inline HTML ---------- */
+window.addToCartById = function(id){ const p = PRODUCTS.find(x=>x.id===id); if(p) addToCart(p,1); }
+window.updateQty = function(id, val){ const cart = storage.getCart(); const item = cart.find(i=>i.id===id); if(!item) return; item.qty = Math.max(1, parseInt(val)||1); storage.setCart(cart); router(); }
+window.removeFromCart = function(id){ removeFromCart(id); router(); }
+window.checkout = function(){ if(!isAuthenticated()){ alert('Please login first to checkout'); routeTo('#/login'); return; } alert('Checkout demo — thank you!'); localStorage.removeItem('elite_cart'); updateCartUI(); routeTo('#/'); }
+
+/* ---------- small utilities ---------- */
+function escapeHtml(s){ return (s+'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function addToCartByIdJS(id){ addToCartById(id); }
+function setActiveNav(hash){
+  document.querySelectorAll('nav a').forEach(a=>{
+    a.classList.toggle('active', a.getAttribute('href') === hash || (hash.startsWith(a.getAttribute('href')) && a.getAttribute('href') !== '#/'));
+  });
+}
+
+/* ---------- init ---------- */
+(function init(){
+  // wire search
+  $('#search').addEventListener('keyup', ()=>{ if(location.hash.startsWith('#/products') || location.hash==='' ) routeTo('#/products'); else router(); });
+
+  // render auth & cart count
+  renderAuthArea();
+  updateCartUI();
+
+  // set year
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  // route
+  window.addEventListener('hashchange', router);
+  if(!location.hash) location.hash = '#/';
+  router();
+})();
+</script>
+</body>
+</html>

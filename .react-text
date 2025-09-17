@@ -1,0 +1,18 @@
+import React from "react";
+
+const TextExample = () => {
+  return (
+    <div>
+      <h1>Hello, this is React text!</h1>
+      <p>
+        React lets you write and render text easily inside components using JSX.
+      </p>
+      <p>
+        You can include <strong>bold</strong>, <em>italic</em>, or even dynamic
+        values like today’s year: {new Date().getFullYear()}.
+      </p>
+    </div>
+  );
+};
+
+export default TextExample;
